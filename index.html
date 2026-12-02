@@ -58,7 +58,13 @@
         var token = readToken();
         document.getElementById('loadingText').textContent = 'Opening the retreat app…';
         document.getElementById('retry').style.display = 'none';
-        frame.src = APP_URL + (token ? '?portal=' + encodeURIComponent(token) : '');
+        // Opened from the home-screen icon (installed)? Tell the app, so it shows sign-in only.
+        var installed = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+          window.navigator.standalone === true;
+        var params = [];
+        if (token) params.push('portal=' + encodeURIComponent(token));
+        if (installed) params.push('app=1');
+        frame.src = APP_URL + (params.length ? '?' + params.join('&') : '');
       }
 
       // The app tells this page when a participant signs in or exits, so a refresh
