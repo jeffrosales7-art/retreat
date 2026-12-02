@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Advent Retreat | Amber Drive</title>
+  <meta name="description" content="Registration and participant portal for the Amber Drive Advent Retreat, December 5–8, 2026.">
+  <meta name="theme-color" content="#1b1230">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Retreat">
+  <style>
+    html, body { height: 100%; margin: 0; background: #1b1230; overflow: hidden; }
+    #loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      color: #e9e2f5; font: 500 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 24px;
+    }
+    #loading img { width: 84px; height: 84px; border-radius: 20px; }
+    #loading button {
+      display: none; padding: 11px 18px; border-radius: 8px; border: 1px solid rgba(255,255,255,.35);
+      background: transparent; color: inherit; font: inherit; cursor: pointer;
+    }
+    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+  </style>
+</head>
+<body>
+  <div id="loading">
+    <img src="icons/icon-192.png" alt="">
+    <div id="loadingText">Opening the retreat app…</div>
+    <button id="retry" type="button">Try again</button>
+  </div>
+  <iframe id="app" title="Advent Retreat registration and portal" allow="clipboard-write"></iframe>
+
+  <script>
+    (function () {
+      // The retreat registration and portal (Google Apps Script web app).
+      var APP_URL = 'https://script.google.com/macros/s/AKfycbyzEVyPLPOQQvAkA5lM2I-Vt3pbZogoOVFvu3CVxq0LCiz-6B4mBSEtrqKnAfqHGIi91A/exec';
+      var KEY = 'amber-retreat-portal';
+      var frame = document.getElementById('app');
+
+      function readToken() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+      function storeToken(token) {
+        try { if (token) localStorage.setItem(KEY, token); else localStorage.removeItem(KEY); } catch (e) { /* storage unavailable */ }
+      }
+
+      // A personal portal link (?portal=...) signs the participant in, then is removed from the address bar.
+      var fromLink = new URLSearchParams(window.location.search).get('portal');
+      if (fromLink) {
+        storeToken(fromLink);
+        try { window.history.replaceState({}, '', window.location.pathname); } catch (e) { /* ignore */ }
+      }
+
+      function open() {
+        var token = readToken();
+        document.getElementById('loadingText').textContent = 'Opening the retreat app…';
+        document.getElementById('retry').style.display = 'none';
+        frame.src = APP_URL + (token ? '?portal=' + encodeURIComponent(token) : '');
+      }
+
+      // The app tells this page when a participant signs in or exits, so a refresh
+      // or reopening the installed app goes straight back to their portal.
+      window.addEventListener('message', function (event) {
+        if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(event.origin)) return;
+        var data = event.data;
+        if (!data || data.type !== 'amber-retreat-portal') return;
+        storeToken(typeof data.token === 'string' ? data.token.slice(0, 200) : '');
+      });
+
+      window.addEventListener('offline', function () {
+        document.getElementById('loadingText').textContent = 'You are offline. The retreat app needs an internet connection.';
+        document.getElementById('retry').style.display = 'inline-block';
+        frame.removeAttribute('src');
+      });
+      document.getElementById('retry').addEventListener('click', open);
+
+      if (navigator.onLine === false) {
+        document.getElementById('loadingText').textContent = 'You are offline. The retreat app needs an internet connection.';
+        document.getElementById('retry').style.display = 'inline-block';
+      } else {
+        open();
+      }
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+      }
+    })();
+  </script>
+</body>
+</html>
